@@ -40,13 +40,13 @@
         android:layout_width="match_parent"
         android:layout_height="16dp"
         android:orientation="horizontal">
-        <TextView style="@style/WidgetWeekday" android:text="Mo" />
-        <TextView style="@style/WidgetWeekday" android:text="Di" />
-        <TextView style="@style/WidgetWeekday" android:text="Mi" />
-        <TextView style="@style/WidgetWeekday" android:text="Do" />
-        <TextView style="@style/WidgetWeekday" android:text="Fr" />
-        <TextView style="@style/WidgetWeekday" android:text="Sa" android:textColor="#3F7FBF" />
-        <TextView style="@style/WidgetWeekday" android:text="So" android:textColor="#D9534F" />
+        <TextView android:id="@+id/wd0" style="@style/WidgetWeekday" android:text="Mo" />
+        <TextView android:id="@+id/wd1" style="@style/WidgetWeekday" android:text="Di" />
+        <TextView android:id="@+id/wd2" style="@style/WidgetWeekday" android:text="Mi" />
+        <TextView android:id="@+id/wd3" style="@style/WidgetWeekday" android:text="Do" />
+        <TextView android:id="@+id/wd4" style="@style/WidgetWeekday" android:text="Fr" />
+        <TextView android:id="@+id/wd5" style="@style/WidgetWeekday" android:text="Sa" android:textColor="#3F7FBF" />
+        <TextView android:id="@+id/wd6" style="@style/WidgetWeekday" android:text="So" android:textColor="#D9534F" />
     </LinearLayout>
     <ListView
         android:id="@+id/month_list"

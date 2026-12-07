@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.net.Uri
@@ -42,6 +43,8 @@ class MonthWidgetProvider : AppWidgetProvider() {
 
     override fun onDeleted(context: Context, ids: IntArray) = WidgetPrefs.remove(context, ids)
 
+    private val weekdayIds = intArrayOf(R.id.wd0, R.id.wd1, R.id.wd2, R.id.wd3, R.id.wd4, R.id.wd5, R.id.wd6)
+
     private fun update(context: Context, manager: AppWidgetManager, id: Int) {
         val snap = WidgetData.load(context)
         val today = LocalDate.now()
@@ -50,6 +53,8 @@ class MonthWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.month_title,
             "${WidgetData.weekdaysShort[today.dayOfWeek.value - 1]}., ${today.dayOfMonth}. ${WidgetData.months[today.monthValue - 1]}")
         views.setInt(R.id.month_title, "setTextColor", snap.theme)
+        // Wochentag von heute in der Kopfzeile in der Themafarbe
+        views.setTextColor(weekdayIds[today.dayOfWeek.value - 1], snap.theme)
         val svc = Intent(context, MonthWidgetService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
@@ -147,6 +152,15 @@ object WeekPainter {
         // kleine Toleranz: h ist auf ganze Pixel gerundet (sonst bei 2,625-facher Dichte nur 2 statt 3 Zeilen)
         val maxSlots = max(1, ((h - numH - 2 * s) / slotH + 0.05f).toInt())
 
+        // Heute: Spalte in der Themafarbe getönt (Rahmen folgt nach den Balken)
+        val todayCol = (0 until 7).firstOrNull { ws.plusDays(it.toLong()) == today } ?: -1
+        val todayCell = if (todayCol >= 0)
+            RectF(cellW * todayCol + 0.8f * s, 0.8f * s, cellW * (todayCol + 1) - 0.8f * s, h - 0.8f * s) else null
+        if (todayCell != null) {
+            p.color = (snap.theme and 0x00FFFFFF) or 0x24000000
+            cv.drawRoundRect(todayCell, 5f * s, 5f * s, p)
+        }
+
         p.color = line
         p.strokeWidth = max(1f, s * 0.5f)
         cv.drawLine(0f, 0f, w.toFloat(), 0f, p)
@@ -154,16 +168,21 @@ object WeekPainter {
 
         // Tageszahlen (der 1. eines Monats mit Monatsnamen – beim Scrollen die Orientierung)
         text.textAlign = Paint.Align.CENTER
-        text.textSize = 10.5f * s
         for (i in 0 until 7) {
             val d = ws.plusDays(i.toLong())
             val cx = cellW * i + cellW / 2
             val label = if (d.dayOfMonth == 1) "1. ${WidgetData.monthsShort[d.monthValue - 1]}" else "${d.dayOfMonth}"
+            text.textSize = (if (d == today) 11.5f else 10.5f) * s
             text.typeface = Typeface.create(Typeface.DEFAULT,
                 if (d == today || d.dayOfMonth == 1) Typeface.BOLD else Typeface.NORMAL)
-            if (d == today) {
+            if (d == today && todayCell != null) {
+                // Kopfleiste bündig im Rahmen, wie in der App
                 p.color = snap.theme
-                cv.drawRoundRect(RectF(cx - 10f * s, 2f * s, cx + 10f * s, 15f * s), 7f * s, 7f * s, p)
+                val r = 5f * s
+                val bar = RectF(todayCell.left, todayCell.top, todayCell.right, 15.5f * s)
+                cv.drawPath(Path().apply {
+                    addRoundRect(bar, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f), Path.Direction.CW)
+                }, p)
                 text.color = Color.WHITE
             } else {
                 text.color = when {
@@ -173,7 +192,7 @@ object WeekPainter {
                     else -> ink
                 }
             }
-            cv.drawText(label, cx, 12.5f * s, text)
+            cv.drawText(label, cx, (if (d == today) 13f else 12.5f) * s, text)
         }
 
         // Einträge auf Zeilen verteilen: länger laufende oben (mehrtägige nach Dauer),
@@ -253,12 +272,22 @@ object WeekPainter {
             cv.restore()
         }
         // "+N" klein rechts neben dem Datum statt in einer eigenen Zeile
-        text.color = muted
         text.textAlign = Paint.Align.RIGHT
         text.textSize = 8.5f * s
         text.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         for (c in 0 until 7) {
-            if (hidden[c] > 0) cv.drawText("+${hidden[c]}", (c + 1) * cellW - 2.5f * s, 12f * s, text)
+            if (hidden[c] == 0) continue
+            text.color = if (c == todayCol) Color.WHITE else muted // heute auf der Kopfleiste
+            cv.drawText("+${hidden[c]}", (c + 1) * cellW - 2.5f * s, 12f * s, text)
+        }
+        // Rahmen um heute – über den Balken, damit er auch bei vollen Tagen auffällt
+        if (todayCell != null) {
+            val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * s
+                color = snap.theme
+            }
+            cv.drawRoundRect(todayCell, 5f * s, 5f * s, frame)
         }
         return bmp
     }

@@ -55,12 +55,14 @@ private class AgendaFactory(private val context: Context, private val widgetId: 
     }
 
     private var rows: List<Row> = emptyList()
+    private var theme = 0
 
     override fun onCreate() {}
     override fun onDestroy() {}
 
     override fun onDataSetChanged() {
         val snap = WidgetData.load(context).forWidget(context, widgetId)
+        theme = snap.theme
         val today = LocalDate.now()
         val out = ArrayList<Row>()
         for (i in 0 until 30) {
@@ -83,6 +85,9 @@ private class AgendaFactory(private val context: Context, private val widgetId: 
 
     override fun getViewAt(position: Int): RemoteViews {
         val today = LocalDate.now()
+        // Heute: Überschrift in der Themafarbe, der ganze Block leicht getönt
+        // (immer setzen – die Zeilen werden wiederverwendet)
+        val tint = (theme and 0x00FFFFFF) or 0x24000000
         return when (val r = rows[position]) {
             is Row.Header -> RemoteViews(context.packageName, R.layout.widget_agenda_header).apply {
                 val rel = when (r.day) {
@@ -93,11 +98,13 @@ private class AgendaFactory(private val context: Context, private val widgetId: 
                 setTextViewText(R.id.header_text,
                     "$rel${WidgetData.weekdays[r.day.dayOfWeek.value - 1]}, ${r.day.dayOfMonth}. ${WidgetData.months[r.day.monthValue - 1]}")
                 val color = when {
+                    r.day == today -> theme
                     r.holiday || r.day.dayOfWeek.value == 7 -> 0xFFD9534F.toInt()
                     r.day.dayOfWeek.value == 6 -> 0xFF3F7FBF.toInt()
                     else -> 0xFF6E675F.toInt()
                 }
                 setTextColor(R.id.header_text, color)
+                setInt(R.id.header_text, "setBackgroundColor", if (r.day == today) tint else 0)
                 setOnClickFillInIntent(R.id.header_text, Intent().setData(Uri.parse("kalender://day?date=${r.day}")))
             }
             is Row.Event -> RemoteViews(context.packageName, R.layout.widget_agenda_item).apply {
@@ -112,6 +119,7 @@ private class AgendaFactory(private val context: Context, private val widgetId: 
                 setTextViewText(R.id.item_title, e.title)
                 setTextViewText(R.id.item_sub, e.location)
                 setViewVisibility(R.id.item_sub, if (e.location.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+                setInt(R.id.item_root, "setBackgroundColor", if (r.day == today) tint else 0)
                 setOnClickFillInIntent(R.id.item_root, Intent().setData(Uri.parse("kalender://day?date=${r.day}")))
             }
         }

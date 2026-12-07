@@ -119,7 +119,7 @@ class _MonthViewState extends State<MonthView> {
     // sich das Layout nicht verschieben, sonst passen die Koordinaten nicht mehr.
     return Stack(children: [
       Column(children: [
-        const _WeekdayHeader(),
+        _WeekdayHeader(todayCol: DateTime.now().weekday - 1),
         Expanded(
           child: LayoutBuilder(builder: (context, c) {
             final rowH = c.maxHeight / _rows;
@@ -222,12 +222,14 @@ class _MonthViewState extends State<MonthView> {
 const _numberH = 22.0;
 const _slotH = 16.0;
 
+/// Wochentage über dem Raster; der heutige steht in der Themafarbe.
 class _WeekdayHeader extends StatelessWidget {
-  const _WeekdayHeader();
+  const _WeekdayHeader({required this.todayCol});
+  final int todayCol;
 
   @override
   Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 4),
       child: Row(children: [
@@ -237,8 +239,14 @@ class _WeekdayHeader extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: i == 6 ? kSundayColor : i == 5 ? kSaturdayColor : muted)),
+                    fontWeight: i == todayCol ? FontWeight.w800 : FontWeight.w600,
+                    color: i == todayCol
+                        ? scheme.primary
+                        : i == 6
+                            ? kSundayColor
+                            : i == 5
+                                ? kSaturdayColor
+                                : scheme.onSurfaceVariant)),
           ),
       ]),
     );
@@ -271,17 +279,18 @@ class _WeekRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final layout = layoutWeek(weekStart, occ, maxSlots);
     final today = dateOnly(DateTime.now());
+    final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
+    final todayCol = days.indexOf(today);
     const nH = _numberH, sH = _slotH;
 
     return Stack(children: [
       Row(children: [
         for (var i = 0; i < 7; i++)
           _DayCell(
-            day: DateTime(weekStart.year, weekStart.month, weekStart.day + i),
-            inMonth: DateTime(weekStart.year, weekStart.month, weekStart.day + i).month == month.month &&
-                DateTime(weekStart.year, weekStart.month, weekStart.day + i).year == month.year,
-            isToday: DateTime(weekStart.year, weekStart.month, weekStart.day + i) == today,
-            holiday: holidays.containsKey(DateTime(weekStart.year, weekStart.month, weekStart.day + i)),
+            day: days[i],
+            inMonth: days[i].month == month.month && days[i].year == month.year,
+            isToday: i == todayCol,
+            holiday: holidays.containsKey(days[i]),
             col: i,
             state: state,
             nav: nav,
@@ -311,6 +320,22 @@ class _WeekRow extends StatelessWidget {
                       color: scheme.onSurfaceVariant)),
             ),
           ),
+      // Rahmen um heute – über den Terminbalken, damit er auch bei vollen Tagen auffällt
+      if (todayCol >= 0)
+        Positioned(
+          left: todayCol * cellW + 1,
+          width: cellW - 2,
+          top: 1,
+          bottom: 1,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: scheme.primary, width: 1.6),
+                borderRadius: BorderRadius.circular(6),
+              ),
+            ),
+          ),
+        ),
     ]);
   }
 }
@@ -354,11 +379,13 @@ class _DayCell extends StatelessWidget {
           decoration: BoxDecoration(
             color: inRange
                 ? scheme.primary.withValues(alpha: 0.2)
-                : selected
-                    ? scheme.primary.withValues(alpha: 0.07)
-                    : inMonth
-                        ? null
-                        : scheme.surfaceContainerHighest.withValues(alpha: 0.25),
+                : isToday
+                    ? scheme.primary.withValues(alpha: 0.13)
+                    : selected
+                        ? scheme.primary.withValues(alpha: 0.07)
+                        : inMonth
+                            ? null
+                            : scheme.surfaceContainerHighest.withValues(alpha: 0.25),
             border: Border(
               top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6), width: 0.5),
               left: col == 0
@@ -367,14 +394,17 @@ class _DayCell extends StatelessWidget {
             ),
           ),
           alignment: Alignment.topCenter,
-          padding: const EdgeInsets.only(top: 2),
+          padding: EdgeInsets.only(top: isToday ? 1 : 2),
           child: Container(
             constraints: const BoxConstraints(minWidth: 20),
             padding: const EdgeInsets.symmetric(horizontal: 3),
-            height: 18,
+            // Heute: Kopfleiste bündig im Rahmen (siehe _WeekRow)
+            margin: isToday ? const EdgeInsets.symmetric(horizontal: 1) : null,
+            height: isToday ? 20 : 18,
             alignment: Alignment.center,
             decoration: isToday
-                ? BoxDecoration(color: scheme.primary, borderRadius: BorderRadius.circular(9))
+                ? BoxDecoration(
+                    color: scheme.primary, borderRadius: const BorderRadius.vertical(top: Radius.circular(6)))
                 : selected
                     ? BoxDecoration(
                         border: Border.all(color: scheme.primary, width: 1.2),
@@ -386,9 +416,13 @@ class _DayCell extends StatelessWidget {
                 softWrap: false,
                 overflow: TextOverflow.clip,
                 style: TextStyle(
-                    fontSize: 12,
+                    fontSize: isToday ? 13 : 12,
                     height: 1.0,
-                    fontWeight: isToday || selected || day.day == 1 ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: isToday
+                        ? FontWeight.w800
+                        : selected || day.day == 1
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                     color: isToday ? scheme.onPrimary : numColor)),
           ),
         ),

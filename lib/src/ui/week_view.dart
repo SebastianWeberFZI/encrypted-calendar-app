@@ -118,9 +118,11 @@ class _DayBlock extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
         padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
-          color: isToday ? theme.colorScheme.primary.withValues(alpha: 0.07) : theme.colorScheme.surfaceContainerLowest,
+          color: isToday ? theme.colorScheme.primary.withValues(alpha: 0.13) : theme.colorScheme.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
+          border: isToday
+              ? Border.all(color: theme.colorScheme.primary, width: 1.6)
+              : Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(

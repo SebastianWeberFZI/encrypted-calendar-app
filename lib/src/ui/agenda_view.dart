@@ -52,11 +52,27 @@ class AgendaView extends StatelessWidget {
           : d.weekday == 6
               ? kSaturdayColor
               : theme.colorScheme.onSurfaceVariant;
-      children.add(Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
-        child: Text(relativeDay(d).contains(',') ? relativeDay(d) : '${relativeDay(d)} · ${fmtDayHeader(d)}',
-            style: theme.textTheme.labelLarge?.copyWith(color: c, fontWeight: FontWeight.w600)),
-      ));
+      final label = relativeDay(d).contains(',') ? relativeDay(d) : '${relativeDay(d)} · ${fmtDayHeader(d)}';
+      children.add(d == today
+          // Heute als farbiges Schild – der Text steht trotzdem bündig mit den anderen Tagen
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(13, 10, 20, 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(8)),
+                  child: Text(label,
+                      style: theme.textTheme.labelLarge
+                          ?.copyWith(color: theme.colorScheme.onPrimary, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+              child: Text(label, style: theme.textTheme.labelLarge?.copyWith(color: c, fontWeight: FontWeight.w600)),
+            ));
       if (list.isEmpty) {
         children.add(Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
